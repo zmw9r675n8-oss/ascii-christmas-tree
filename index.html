@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ASCII Christmas Tree</title>
+<style>
+/*
+VOICE: quiet, festive, one object glowing in the dark
+IDEA: a terminal window showing a text-mode tree
+PICTURE: the rotating ASCII tree fills the screen, snow behind
+COLOUR and TYPE: black night, tree greens, red/gold accents; monospace glyphs, Inter for the small caption
+LAYOUT: full-screen canvas, small caption and replay button pinned at the bottom
+*/
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#000;color:#e8efe9;overflow:hidden;font:15px/1.4 system-ui,-apple-system,Segoe UI,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:12px;align-items:center;justify-content:space-between;padding:14px max(4vw,16px) calc(14px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(0,0,0,.85))}
+.bar p{margin:0;color:#9fb3a5;font-size:13px}
+button{font:600 15px system-ui,sans-serif;min-height:44px;padding:0 18px;border-radius:22px;border:1px solid #2f6b3d;background:#123d1f;color:#e8f5ea;cursor:pointer}
+button:focus-visible{outline:2px solid #f2c94c;outline-offset:2px}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Rotating Christmas tree drawn with text characters"></canvas>
+<div class="bar"><p>ASCII Christmas tree, made with Python &amp; JavaScript.</p><button id="replay" type="button">Replay</button></div>
+<script>
+{
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const CHARS='.:-=+*#%@';
+let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646};
+const U=(a,b)=>a+(b-a)*rnd(),pick=a=>a[Math.floor(rnd()*a.length)],TAU=Math.PI*2;
+
+function treeR(y){const t=y/1.6,tp=(t*5)%1;return (1-t)*.75*(.75+.35*(1-tp))}
+function P(x,y,z,c){return [x,y,z,c,rnd()]}
+function tree(){const p=[];for(let i=0;i<9000;i++){const y=U(.05,1.55),r=treeR(y)*U(.85,1),a=U(0,TAU),g=Math.floor(U(110,200));p.push(P(r*Math.cos(a),y,r*Math.sin(a),[20,g,40]))}return p}
+function base(){const p=[];for(let i=0;i<4000;i++){const r=Math.sqrt(rnd())*1.15,a=U(0,TAU),c=Math.floor(U(170,235));p.push(P(r*Math.cos(a),0,r*Math.sin(a),[c,c,c+15]))}return p}
+function garland(){const p=[],n=2500;for(let i=0;i<n;i++){const t=i/n,y=.15+t*1.3,a=t*4.5*TAU,r=treeR(y)+.02;p.push(P(r*Math.cos(a),y+.03*Math.sin(a*3),r*Math.sin(a),[220,40,40]))}return p}
+function ornaments(){const cols=[[230,50,50],[240,200,60],[60,120,240],[240,150,200],[200,200,210]],p=[];for(let k=0;k<45;k++){const y=U(.15,1.35),a=U(0,TAU),r=treeR(y)+.03,cx=r*Math.cos(a),cz=r*Math.sin(a),col=pick(cols);for(let i=0;i<60;i++){const u=U(0,TAU),v=U(-1,1),s=Math.sqrt(1-v*v)*.055;p.push(P(cx+s*Math.cos(u),y+v*.055,cz+s*Math.sin(u),col))}}return p}
+function star(){const p=[];for(let i=0;i<500;i++){const a=U(0,TAU),sp=.5+.5*Math.abs(Math.cos(a*2.5)),r=rnd()*.16*sp;p.push(P(r*Math.cos(a)*.3,1.65+r*Math.sin(a),r*Math.cos(a),[255,215,60]))}return p}
+function box(cx,cz,size,col,rib){const p=[],s=size/2;for(let i=0;i<700;i++){let x=U(-s,s),y=U(-s,s),z=U(-s,s);const ax=Math.floor(rnd()*3),sd=rnd()<.5?-s:s;if(ax===0)x=sd;else if(ax===1)y=sd;else z=sd;p.push(P(cx+x,y+s,cz+z,(Math.abs(x)<s*.15||Math.abs(z)<s*.15)?rib:col))}return p}
+function presents(){const g=[240,210,70];return [...box(.85,.25,.28,[210,40,40],g),...box(.55,.75,.22,[40,80,210],g),...box(-.8,.4,.25,[110,60,190],[240,240,240]),...box(-.35,.85,.24,[30,150,60],[220,40,40]),...box(.2,-.9,.26,[220,120,40],[240,240,240])]}
+
+const LAYERS=[['tree',tree(),.5],['base',base(),1.5],['presents',presents(),3],['star',star(),4.5],['garland',garland(),5.5],['ornaments',ornaments(),7]];
+
+let W,H,dpr,CW,CH,COLS,ROWS,flakes=[];
+function resize(){dpr=Math.min(window.devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+  const m=Math.min(W,H);CH=Math.max(6,Math.round(m/95));CW=Math.round(CH*.78);COLS=Math.ceil(W/CW);ROWS=Math.ceil(H/CH);
+  flakes=Array.from({length:Math.round(W*H/3500)},()=>[Math.random()*W,Math.random()*H,20+Math.random()*40]);}
+addEventListener('resize',resize);resize();
+
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let start=performance.now(),last=start;
+document.getElementById('replay').addEventListener('click',()=>{start=performance.now()});
+
+function frame(now){
+  const t=(now-start)/1000,dt=Math.min(.1,(now-last)/1000);last=now;
+  ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+  for(const f of flakes){f[1]+=f[2]*dt;f[0]+=Math.sin(f[1]*.02)*.3;if(f[1]>H){f[0]=Math.random()*W;f[1]=0}const b=Math.floor(120+f[2]*2);ctx.fillStyle=`rgb(${b},${b},${b})`;ctx.fillRect(f[0],f[1],1.6,1.6)}
+  const ang=reduce?0.6:t*.6,ca=Math.cos(ang),sa=Math.sin(ang),tilt=.25,ct=Math.cos(tilt),st=Math.sin(tilt);
+  const scale=Math.min(H*.30,W*.36),cy=H*.47,zd=new Float32Array(COLS*ROWS).fill(1e9),zc=new Array(COLS*ROWS);
+  for(const [name,pts,s0] of LAYERS){
+    if(t<s0)continue;const grow=Math.min(1,(t-s0)/1.2);
+    for(const p of pts){
+      if(name==='tree'?p[1]>grow*1.6:p[4]>grow)continue;
+      const rx=p[0]*ca-p[2]*sa,rz=p[0]*sa+p[2]*ca,yy=p[1]-.8,ry=yy*ct+rz*st,rz2=-yy*st+rz*ct,pp=3.2/(3.2+rz2);
+      const c=Math.floor((W/2+rx*scale*pp)/CW),r=Math.floor((cy-ry*scale*pp)/CH);
+      if(c<0||c>=COLS||r<0||r>=ROWS)continue;const k=r*COLS+c;
+      if(rz2<zd[k]){zd[k]=rz2;zc[k]=p[3]}
+    }
+  }
+  ctx.font=`bold ${CH+1}px Consolas, "Courier New", monospace`;ctx.textBaseline='top';
+  for(let k=0;k<zd.length;k++){
+    if(zd[k]>1e8)continue;const L=Math.max(.3,Math.min(1,1-zd[k]*.5)),col=zc[k];
+    ctx.fillStyle=`rgb(${col[0]*L|0},${col[1]*L|0},${col[2]*L|0})`;
+    ctx.fillText(CHARS[Math.floor(L*(CHARS.length-1))],(k%COLS)*CW,Math.floor(k/COLS)*CH);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
